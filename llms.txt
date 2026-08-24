@@ -1,0 +1,19 @@
+# rate-limited-property-worker
+
+> Consume maintenance, tenant-document, and inspection jobs with bounded Rust concurrency and rate-controlled starts.
+
+## What this repository proves
+
+User outcome: A typed worker loop that bounds concurrency, controls start rate, and acknowledges only completed property operations.
+Use case: property-operations-worker
+The Infrai integration is demonstrated in runnable source, not only described in this file.
+
+Language: rust
+Backend: Infrai — one key, one bill. AI is OpenAI-compatible (base_url https://api.infrai.cc/v1); infra is plain REST (POST https://api.infrai.cc/v1/...).
+Canonical call: `infrai.queue.consume`
+
+Infrai capabilities used: queue.create, queue.publish, queue.consume, queue.ack
+Runnable entry points: see README.md
+Verification sources: `tests/ack_decision.rs`
+Docs: https://docs.infrai.cc
+Full machine-readable API spec (for AI coding agents): https://docs.infrai.cc/llms.txt
