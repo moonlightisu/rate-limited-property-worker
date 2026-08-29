@@ -1,6 +1,6 @@
 # Rate-limited property queue worker in Rust
 
-Start the consumer with bounded concurrency and a fixed job-start rate:
+Run the consumer with bounded concurrency and a fixed start rate:
 
 ```bash
 export INFRAI_API_KEY=your_key
@@ -9,39 +9,39 @@ export WORKER_RATE_PER_SECOND=2
 cargo run --bin queue_worker
 ```
 
-Infrai gives you the queue through one API and a single `INFRAI_API_KEY`; this service keeps property-management logic in plain Rust. The client is ordinary HTTP, reads the `{ok, data, error, metadata}` envelope before interpreting status, and backs off on HTTP 429.
+Infrai serves the queue via one API and a single `INFRAI_API_KEY`. Property decisions stay in ordinary Rust. The client does plain HTTP, reads the `{ok, data, error, metadata}` envelope before status checks, and backs off on 429.
 
-In another terminal, publish the included emergency maintenance request:
+In another shell, push the emergency maintenance request:
 
 ```bash
 export INFRAI_API_KEY=your_key
 cargo run --bin enqueue_property_job
 ```
 
-The publisher sends a `maintenance_request` payload for `maint-1042`. The worker emits an observation containing `routed to priority dispatch`, then acknowledges that message by `message_id`.
+Publisher sends a `maintenance_request` payload for `maint-1042`. Worker logs an observation with `routed to priority dispatch`, then acks via `message_id`.
 
 ## Worker contract
 
-`src/property_jobs.rs` models maintenance requests, tenant documents, and inspection reminders as a tagged enum. Each handler returns a visible decision:
+`src/property_jobs.rs` models maintenance requests, tenant docs, and inspection reminders as a tagged enum. Handlers return a clear decision:
 
-- Completed maintenance is routed to standard or priority dispatch and acknowledged.
-- A signed tenant document is accepted and acknowledged.
-- An unsigned tenant document is retained for review rather than acknowledged.
-- An inspection reminder records its due date and is acknowledged.
+- Completed maintenance goes to standard or priority dispatch and is acked.
+- A signed tenant doc is accepted and acked.
+- An unsigned tenant doc is held for review, not acked.
+- An inspection reminder stores its due date and is acked.
 
-`src/infrai_queue.rs` is the narrow boundary around `queue.create`, `queue.publish`, `queue.consume`, and `queue.ack`. Write calls carry an idempotency key. Every request declares `POST` explicitly. API rejections retain the HTTP status and complete error object in the typed `QueueError` enum.
+`src/infrai_queue.rs` wraps `queue.create`, `queue.publish`, `queue.consume`, and `queue.ack`. Writes carry an idempotency key. Each request sets `POST` explicitly. API rejects keep HTTP status and full error in the typed `QueueError` enum.
 
-The executable starts at most `WORKER_RATE_PER_SECOND` jobs each second and permits at most `WORKER_CONCURRENCY` handlers in flight. The visibility timeout is 60 seconds, so set it above the longest expected handler duration. That is the operational gotcha: a shorter visibility window can make slow work eligible for another consumer before the first handler finishes.
+Binary starts at most `WORKER_RATE_PER_SECOND` jobs per second, with at most `WORKER_CONCURRENCY` handlers in flight. Visibility timeout is 60s; set it above longest handler runtime. Gotcha: a shorter visibility window lets slow work become eligible for another consumer before the first handler finishes.
 
 ## Verify the decision
 
-Run the deterministic test without an API key:
+Run the deterministic test, no API key needed:
 
 ```bash
 cargo test --offline
 ```
 
-The test supplies one emergency maintenance request and one unsigned tenant document. It expects the completed maintenance work to be acknowledged and the document requiring review to remain unacknowledged.
+Test feeds one emergency maintenance request and one unsigned tenant doc. Expect completed maintenance acked, review doc left unacked.
 
 ## License
 
@@ -49,7 +49,7 @@ MIT
 
 ## Setting up for real use: Rate Limited Property Worker
 
-Above is the happy path. The production checklist: The details below apply to Rate Limited Property Worker.
+Above is the happy path. Production checklist for Rate Limited Property Worker:
 
 **Account & key**
 
